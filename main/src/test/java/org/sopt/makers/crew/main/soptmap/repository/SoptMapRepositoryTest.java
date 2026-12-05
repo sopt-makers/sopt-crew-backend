@@ -572,7 +572,9 @@ class SoptMapRepositoryTest {
 				null);
 
 			assertThat(result).hasSize(5)
-				.allMatch(row -> row.mapTags().contains(MapTag.ETC));
+				.allMatch(row -> row.mapTags().contains(MapTag.ETC))
+				.extracting(SoptMapMarkerRow::placeName)
+				.containsExactlyInAnyOrder("헬스장", "PC방", "노래방", "스터디카페", "코인세탁소");
 		}
 	}
 

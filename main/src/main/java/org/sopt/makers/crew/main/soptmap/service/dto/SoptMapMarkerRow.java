@@ -10,7 +10,7 @@ import org.sopt.makers.crew.main.entity.soptmap.MapTag;
  * 지도 마커 조회용 경량 projection
  * map_tags(jsonb)는 텍스트(예: ["CAFE"])로 받아 변환한다.
  */
-public record SoptMapMarkerRow(Long id, String mapTagsJson, BigDecimal latitude, BigDecimal longitude) {
+public record SoptMapMarkerRow(Long id, String placeName, String mapTagsJson, BigDecimal latitude, BigDecimal longitude) {
 
 	public boolean hasCoordinate() {
 		return latitude != null && longitude != null;

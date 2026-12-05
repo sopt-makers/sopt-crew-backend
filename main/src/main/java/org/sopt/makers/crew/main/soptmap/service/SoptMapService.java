@@ -218,7 +218,7 @@ public class SoptMapService {
 	}
 
 	private SoptMapMarkerDto toMarkerDto(SoptMapMarkerRow row, int order) {
-		return new SoptMapMarkerDto(row.id(), row.mapTags(), row.latitude(), row.longitude(), order);
+		return new SoptMapMarkerDto(row.id(), row.placeName(), row.mapTags(), row.latitude(), row.longitude(), order);
 	}
 
 	@Transactional(readOnly = true)
@@ -379,7 +379,7 @@ public class SoptMapService {
 				.id(info.getId())
 				.placeName(info.getPlaceName())
 				.description(info.getDescription())
-				.mapTags(info.getMapTags())
+				.mapTags(info.getMapTags() == null ? List.of() : info.getMapTags())
 				.subwayStationNames(subwayStationNames)
 				.recommendCount(info.getRecommendCount())
 				.isRecommended(info.getIsRecommended())
