@@ -2,15 +2,19 @@ package org.sopt.makers.crew.main.soptmap.repository;
 
 import static org.assertj.core.api.Assertions.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.sopt.makers.crew.main.entity.soptmap.MapTag;
+import org.sopt.makers.crew.main.entity.soptmap.SoptMap;
+import org.sopt.makers.crew.main.soptmap.service.dto.CreateSoptMapDto;
 import org.sopt.makers.crew.main.entity.soptmap.repository.SoptMapRepository;
 import org.sopt.makers.crew.main.global.annotation.IntegratedTest;
 import org.sopt.makers.crew.main.soptmap.dto.SortType;
+import org.sopt.makers.crew.main.soptmap.service.dto.SoptMapMarkerRow;
 import org.sopt.makers.crew.main.soptmap.service.dto.SoptMapWithRecommendInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -538,6 +542,63 @@ class SoptMapRepositoryTest {
 			// then
 			assertThat(result.getContent()).hasSize(10);
 			assertThat(result.getTotalElements()).isEqualTo(25); // 전체 결과
+		}
+	}
+
+	@Nested
+	@Sql(value = "/sql/soptmap-repository-test-data.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_METHOD)
+	@Sql(value = "/sql/delete-all-data.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+	class 마커_조회 {
+
+		@Test
+		@DisplayName("마커 조회는 목록 조회와 같은 순서로 전체를 반환한다")
+		void markersFollowListOrder() {
+			for (SortType sortType : SortType.values()) {
+				List<Long> listOrder = soptMapRepository.searchSoptMap(
+						1L, null, sortType, null, PageRequest.of(0, 100))
+					.getContent().stream().map(SoptMapWithRecommendInfo::getId).toList();
+
+				List<Long> markerOrder = soptMapRepository.findAllForMarkers(null, sortType, null)
+					.stream().map(SoptMapMarkerRow::id).toList();
+
+				assertThat(markerOrder).containsExactlyElementsOf(listOrder);
+			}
+		}
+
+		@Test
+		@DisplayName("마커 조회도 카테고리 필터를 적용한다")
+		void markersWithCategory() {
+			List<SoptMapMarkerRow> result = soptMapRepository.findAllForMarkers(List.of(MapTag.ETC), SortType.LATEST,
+				null);
+
+			assertThat(result).hasSize(5)
+				.allMatch(row -> row.mapTags().contains(MapTag.ETC));
+		}
+	}
+
+	@Nested
+	@Sql(value = "/sql/delete-all-data.sql", executionPhase = Sql.ExecutionPhase.AFTER_TEST_METHOD)
+	class 좌표_보완_대상_조회 {
+
+		private SoptMap save(String name, String roadAddress, BigDecimal latitude) {
+			SoptMap soptMap = SoptMap.create(1, CreateSoptMapDto.builder()
+				.placeName(name).tags(List.of(MapTag.CAFE)).description("소개").build());
+			soptMap.updateLocation(roadAddress, latitude, latitude == null ? null : new BigDecimal("127.0"),
+				List.of());
+			return soptMapRepository.save(soptMap);
+		}
+
+		@Test
+		@DisplayName("도로명주소는 있고 좌표가 없는 장소만 조회한다")
+		void findTargets() {
+			SoptMap target = save("좌표 없음", "서울 마포구 동교로 156-12", null);
+			save("좌표 있음", "서울 강남구 강남대로 396", new BigDecimal("37.5"));
+			save("기존 장소", null, null);
+
+			List<SoptMap> result = soptMapRepository.findAllByRoadAddressIsNotNullAndLatitudeIsNullOrderByIdAsc(
+				PageRequest.of(0, 10));
+
+			assertThat(result).extracting(SoptMap::getId).containsExactly(target.getId());
 		}
 	}
 }
