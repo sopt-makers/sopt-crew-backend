@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.sopt.makers.crew.main.admin.v2.service.AdminService;
@@ -33,7 +34,12 @@ import org.sopt.makers.crew.main.soptmap.dto.ToggleSoptMapRecommendDto;
 import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapDetailResponseDto;
 import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapGetAllDto;
 import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapListResponseDto;
+import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapMarkerDto;
+import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapMarkersResponseDto;
 import org.sopt.makers.crew.main.soptmap.service.dto.CreateSoptMapDto;
+import org.sopt.makers.crew.main.soptmap.service.dto.SoptMapLocation;
+import org.sopt.makers.crew.main.soptmap.service.dto.SoptMapLocationTarget;
+import org.sopt.makers.crew.main.soptmap.service.dto.SoptMapMarkerRow;
 import org.sopt.makers.crew.main.soptmap.service.dto.SoptMapWithRecommendInfo;
 import org.sopt.makers.crew.main.soptmap.service.dto.SubwayStationDto;
 import org.sopt.makers.crew.main.soptmap.service.dto.UpdateSoptMapDto;
@@ -61,21 +67,40 @@ public class SoptMapService {
 	private final DataConverter dataConverter;
 	private final EventGiftRepository eventGiftRepository;
 
+	/**
+	 * 솝맵 등록. 위치(location)는 트랜잭션 밖에서 SoptMapLocationManager로 미리 산출해 전달한다.
+	 * 좌표 변환에 실패해도 등록은 완료되며, 해당 장소는 지도에 노출되지 않고 리스트에만 노출된다. (기능명세 2-09 ⑥)
+	 */
 	@Transactional
-	public CreateSoptMapResponseDto createSoptMap(Integer userId, CreateSoptMapDto dto) {
+	public CreateSoptMapResponseDto createSoptMap(Integer userId, CreateSoptMapDto dto, SoptMapLocation location) {
 		validatePlaceNameNotDuplicated(dto.getPlaceName());
 
 		boolean isFirstRegistration = !soptMapRepository.existsByCreatorId(Long.valueOf(userId));
-		List<Long> subwayStationIds = subwayStationManager.retrieveSubwayStationids(dto.getStationNames());
 
-		SoptMap soptMap = SoptMap.create(userId, dto, subwayStationIds);
+		SoptMap soptMap = SoptMap.create(userId, dto);
+		applyLocation(soptMap, location);
 		Long soptMapId = soptMapRepository.save(soptMap).getId();
 
 		return CreateSoptMapResponseDto.of(soptMapId, isFirstRegistration);
 	}
 
+	/**
+	 * 수정 전 확인: 존재/권한을 검증하고, 위치를 다시 산출해야 하는지 반환한다.
+	 * 주소가 바뀌었거나 이전에 좌표 변환에 실패한 경우에만 다시 산출한다.
+	 */
+	@Transactional(readOnly = true)
+	public boolean needsLocationUpdate(Integer currentUserId, Long soptMapId, String roadAddress) {
+		SoptMap soptMap = findSoptMapById(soptMapId);
+		validateOwnership(soptMap, currentUserId);
+		return !soptMap.isSameRoadAddress(roadAddress) || !soptMap.hasCoordinate();
+	}
+
+	/**
+	 * 솝맵 수정. location이 null이면 위치는 그대로 둔다.
+	 */
 	@Transactional
-	public Long updateSoptMap(Integer currentUserId, Long soptMapId, UpdateSoptMapDto dto) {
+	public Long updateSoptMap(Integer currentUserId, Long soptMapId, UpdateSoptMapDto dto,
+			SoptMapLocation location) {
 		SoptMap soptMap = findSoptMapById(soptMapId);
 		validateOwnership(soptMap, currentUserId);
 
@@ -83,9 +108,40 @@ public class SoptMapService {
 			validatePlaceNameNotDuplicated(dto.getPlaceName());
 		}
 
-		List<Long> subwayStationIds = subwayStationManager.retrieveSubwayStationids(dto.getStationNames());
-		soptMap.update(dto, subwayStationIds);
+		soptMap.update(dto);
+		if (location != null) {
+			applyLocation(soptMap, location);
+		}
 		return soptMap.getId();
+	}
+
+	/**
+	 * 좌표 보완 대상: 도로명주소는 있지만 좌표가 없는 장소 (주소가 없는 기존 장소는 대상 아님)
+	 */
+	@Transactional(readOnly = true)
+	public List<SoptMapLocationTarget> findLocationBackfillTargets(int limit) {
+		return soptMapRepository.findAllByRoadAddressIsNotNullAndLatitudeIsNullOrderByIdAsc(PageRequest.of(0, limit))
+				.stream()
+				.map(soptMap -> new SoptMapLocationTarget(soptMap.getId(), soptMap.getRoadAddress()))
+				.toList();
+	}
+
+	/**
+	 * 좌표 보완 결과 반영. 좌표를 얻지 못했으면 아무것도 바꾸지 않는다.
+	 */
+	@Transactional
+	public boolean applyBackfilledLocation(Long soptMapId, SoptMapLocation location) {
+		if (!location.hasCoordinate()) {
+			return false;
+		}
+		SoptMap soptMap = findSoptMapById(soptMapId);
+		applyLocation(soptMap, location);
+		return true;
+	}
+
+	private void applyLocation(SoptMap soptMap, SoptMapLocation location) {
+		soptMap.updateLocation(location.roadAddress(), location.latitude(), location.longitude(),
+				location.nearbyStationIds());
 	}
 
 	@Transactional
@@ -119,6 +175,37 @@ public class SoptMapService {
 		}
 
 		return buildResultDto(soptMapPage, pageOptionsDto, userId);
+	}
+
+	/**
+	 * 지도 마커 조회 (기능명세 1-06 ~ 1-08)
+	 * - 목록과 같은 필터/정렬로 전체를 조회하고, 각 장소의 목록 내 순번(order)을 함께 내려준다.
+	 * - 좌표가 없는 장소(기존 데이터, 좌표 변환 실패)는 순번 계산에는 포함하고 응답에서는 제외한다.
+	 */
+	@Transactional(readOnly = true)
+	public SoptMapMarkersResponseDto getSoptMapMarkers(
+			List<MapTag> categories,
+			SortType sortType,
+			String stationKeyword) {
+
+		List<Long> stationIds = resolveStationIds(stationKeyword);
+		if (isEmptySearchResult(stationKeyword, stationIds)) {
+			return SoptMapMarkersResponseDto.of(List.of());
+		}
+
+		List<Long> filterIds = stationIds.isEmpty() ? null : stationIds;
+		List<SoptMapMarkerRow> rows = soptMapRepository.findAllForMarkers(categories, sortType, filterIds);
+
+		List<SoptMapMarkerDto> markers = IntStream.range(0, rows.size())
+				.filter(order -> rows.get(order).hasCoordinate())
+				.mapToObj(order -> toMarkerDto(rows.get(order), order))
+				.toList();
+
+		return SoptMapMarkersResponseDto.of(markers);
+	}
+
+	private SoptMapMarkerDto toMarkerDto(SoptMapMarkerRow row, int order) {
+		return new SoptMapMarkerDto(row.id(), row.mapTags(), row.latitude(), row.longitude(), order);
 	}
 
 	@Transactional(readOnly = true)
@@ -282,6 +369,17 @@ public class SoptMapService {
 				.naverLink(info.getNaverLink())
 				.creatorName(registeredName)
 				.isCreator(registeredByMe)
+				.goodPoint(info.getGoodPoint())
+				.badPoint(info.getBadPoint())
+				.capacity(info.getCapacity())
+				.totalPrice(info.getTotalPrice())
+				.nights(info.getNights())
+				.reservationLink(info.getReservationLink())
+				.roadAddress(info.getRoadAddress())
+				.detailAddress(info.getDetailAddress())
+				.kakaoPlaceName(info.getKakaoPlaceName())
+				.latitude(info.getLatitude())
+				.longitude(info.getLongitude())
 				.build();
 	}
 
@@ -310,6 +408,17 @@ public class SoptMapService {
 				.naverLink(info.getNaverLink())
 				.creatorName(registeredName)
 				.isCreator(registeredByMe)
+				.goodPoint(info.getGoodPoint())
+				.badPoint(info.getBadPoint())
+				.capacity(info.getCapacity())
+				.totalPrice(info.getTotalPrice())
+				.nights(info.getNights())
+				.reservationLink(info.getReservationLink())
+				.roadAddress(info.getRoadAddress())
+				.detailAddress(info.getDetailAddress())
+				.kakaoPlaceName(info.getKakaoPlaceName())
+				.latitude(info.getLatitude())
+				.longitude(info.getLongitude())
 				.build();
 	}
 
