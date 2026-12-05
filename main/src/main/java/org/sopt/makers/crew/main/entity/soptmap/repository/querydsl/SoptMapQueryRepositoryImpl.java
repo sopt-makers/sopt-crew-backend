@@ -237,6 +237,7 @@ public class SoptMapQueryRepositoryImpl implements SoptMapQueryRepository {
 		return queryFactory
 			.select(Projections.constructor(SoptMapMarkerRow.class,
 				soptMap.id,
+				soptMap.placeName,
 				Expressions.stringTemplate(SQL_CAST_TO_TEXT_TEMPLATE, soptMap.mapTags),
 				soptMap.latitude,
 				soptMap.longitude))

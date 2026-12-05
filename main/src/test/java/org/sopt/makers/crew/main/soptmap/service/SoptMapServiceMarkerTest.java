@@ -45,7 +45,7 @@ class SoptMapServiceMarkerTest {
 	private SoptMapService soptMapService;
 
 	private SoptMapMarkerRow soptMap(long id, MapTag tag, boolean withCoordinate) {
-		return new SoptMapMarkerRow(id, "[\"" + tag.name() + "\"]",
+		return new SoptMapMarkerRow(id, "장소" + id, "[\"" + tag.name() + "\"]",
 			withCoordinate ? new BigDecimal("37.5") : null,
 			withCoordinate ? new BigDecimal("127.0") : null);
 	}
@@ -65,6 +65,7 @@ class SoptMapServiceMarkerTest {
 			.extracting(SoptMapMarkerDto::id, SoptMapMarkerDto::order)
 			.containsExactly(tuple(30L, 0), tuple(28L, 2));
 		assertThat(result.markers().get(1).mapTags()).containsExactly(MapTag.ACCOMMODATION);
+		assertThat(result.markers().get(1).placeName()).isEqualTo("장소28");
 	}
 
 	@Test
@@ -97,7 +98,7 @@ class SoptMapServiceMarkerTest {
 	@DisplayName("태그 값이 비정상([null])인 행이 있어도 전체 마커 조회가 실패하지 않는다")
 	void invalidTag() {
 		given(soptMapRepository.findAllForMarkers(null, SortType.LATEST, null)).willReturn(List.of(
-			new SoptMapMarkerRow(1L, "[null]", new BigDecimal("37.5"), new BigDecimal("127.0")),
+			new SoptMapMarkerRow(1L, "장소1", "[null]", new BigDecimal("37.5"), new BigDecimal("127.0")),
 			soptMap(2, MapTag.CAFE, true)));
 
 		SoptMapMarkersResponseDto result = soptMapService.getSoptMapMarkers(null, SortType.LATEST, null);
