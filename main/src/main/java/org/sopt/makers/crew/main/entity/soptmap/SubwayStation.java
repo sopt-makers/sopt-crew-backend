@@ -1,5 +1,6 @@
 package org.sopt.makers.crew.main.entity.soptmap;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.hibernate.annotations.Type;
@@ -34,6 +35,12 @@ public class SubwayStation extends BaseTimeEntity {
 	@Type(JsonBinaryType.class)
 	@Column(columnDefinition = "jsonb", name = "lines")
 	private List<SubwayLine> lines;
+
+	@Column(name = "latitude", precision = 10, scale = 7)
+	private BigDecimal latitude; // 위도 (좌표 미적재 역은 null)
+
+	@Column(name = "longitude", precision = 10, scale = 7)
+	private BigDecimal longitude; // 경도 (좌표 미적재 역은 null)
 
 	@Builder
 	private SubwayStation(String name, List<SubwayLine> lines) {

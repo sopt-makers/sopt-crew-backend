@@ -5,6 +5,7 @@ import java.util.Optional;
 
 import org.sopt.makers.crew.main.entity.soptmap.MapTag;
 import org.sopt.makers.crew.main.soptmap.dto.SortType;
+import org.sopt.makers.crew.main.soptmap.service.dto.SoptMapMarkerRow;
 import org.sopt.makers.crew.main.soptmap.service.dto.SoptMapWithRecommendInfo;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -36,4 +37,15 @@ public interface SoptMapQueryRepository {
 	 * @return Optional<SoptMapWithRecommendInfo>
 	 */
 	Optional<SoptMapWithRecommendInfo> findSoptMapWithRecommendInfo(Long userId, Long soptMapId);
+
+	/**
+	 * 지도 마커용 전체 조회 (페이지네이션 없음)
+	 * 목록 조회(searchSoptMap)와 같은 필터/정렬을 적용하므로, 결과의 인덱스가 곧 목록에서의 순번이다.
+	 *
+	 * @param categories 필터링할 MapTag (nullable)
+	 * @param sortType   정렬 타입 (LATEST, POPULAR)
+	 * @param stationIds 필터링할 지하철역 ID 리스트 (nullable)
+	 * @return 정렬된 마커 행 전체 (좌표 없는 장소 포함, id/태그/좌표만 조회)
+	 */
+	List<SoptMapMarkerRow> findAllForMarkers(List<MapTag> categories, SortType sortType, List<Long> stationIds);
 }

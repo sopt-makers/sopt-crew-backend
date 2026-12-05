@@ -114,6 +114,15 @@ external:
     service-name: ${OUR_SERVICE_NAME}
     jwk: ${MAKERS_AUTH_JWK_ENDPOINT}
     users: ${MAKERS_AUTH_USERS_ENDPOINT}
+  juso:
+    url: https://business.juso.go.kr
+    search-key: ${JUSO_SEARCH_KEY:}
+    coord-key: ${JUSO_COORD_KEY:}
+  # [임시] 좌표제공 API 승인 전 dev 지도 마커 테스트용 카카오 좌표 fallback (TODO: 승인 후 prod 배포 전 제거)
+  kakao-local:
+    enabled: ${KAKAO_LOCAL_FALLBACK_ENABLED:false}
+    url: https://dapi.kakao.com
+    rest-api-key: ${KAKAO_REST_API_KEY:}
 
 management:
   health:

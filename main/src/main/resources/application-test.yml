@@ -43,6 +43,14 @@ external:
     endpoints:
       jwk: ${MAKERS_AUTH_JWK_ENDPOINT}
       users: ${MAKERS_AUTH_USERS_ENDPOINT}
+  juso:
+    url: https://business.juso.go.kr
+    search-key: ${JUSO_SEARCH_KEY:}
+    coord-key: ${JUSO_COORD_KEY:}
+  kakao-local:
+    enabled: false
+    url: https://dapi.kakao.com
+    rest-api-key:
 
 
 aws-property:
