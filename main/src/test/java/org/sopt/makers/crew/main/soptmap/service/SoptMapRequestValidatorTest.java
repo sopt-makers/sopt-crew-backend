@@ -43,6 +43,13 @@ class SoptMapRequestValidatorTest {
 			assertError(request(List.of(), "소개", null, null, null, null, null),
 				ErrorStatus.INVALID_SOPT_MAP_TAG_COUNT);
 		}
+
+		@Test
+		@DisplayName("태그에 null이 들어 있으면 실패한다")
+		void nullTag() {
+			assertError(request(java.util.Collections.singletonList(null), "소개", null, null, null, null, null),
+				ErrorStatus.INVALID_SOPT_MAP_TAG_COUNT);
+		}
 	}
 
 	@Nested
@@ -99,6 +106,15 @@ class SoptMapRequestValidatorTest {
 		void invalidReservationLink() {
 			assertError(accommodation(null, null, "airbnb"), ErrorStatus.INVALID_SOPT_MAP_LINK);
 			assertError(accommodation(null, null, "ftp://a.com"), ErrorStatus.INVALID_SOPT_MAP_LINK);
+			assertError(accommodation(null, null, "https://agoda.com:abc/x"), ErrorStatus.INVALID_SOPT_MAP_LINK);
+			assertError(accommodation(null, null, "https://user@agoda.com/x"), ErrorStatus.INVALID_SOPT_MAP_LINK);
+		}
+
+		@Test
+		@DisplayName("숫자 포트와 쿼리 문자열이 있는 예약 링크는 통과한다")
+		void validReservationLinkWithPort() {
+			assertThatCode(() -> validator.validate(accommodation(null, null, "https://agoda.com:8443/x?a=1&b=가")))
+				.doesNotThrowAnyException();
 		}
 
 		@Test

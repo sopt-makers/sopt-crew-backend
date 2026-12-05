@@ -22,11 +22,13 @@ public class AdminSoptMapController {
 
 	/**
 	 * 도로명주소는 있지만 좌표가 없는 장소의 좌표/주변 지하철역을 다시 산출한다.
-	 * 한 번에 최대 200건, 건당 약 0.6초. 남은 대상이 있으면 다시 호출한다.
+	 * 한 번에 최대 200건, 건당 약 0.6초.
+	 * 응답의 nextCursor가 있으면 afterId로 넘겨 이어서 호출한다. 실패한 장소는 afterId 없이 다시 호출하면 재시도된다.
 	 */
 	@PostMapping("/locations/backfill")
 	public ResponseEntity<SoptMapLocationBackfillResult> backfillLocations(
+		@RequestParam(required = false) Long afterId,
 		@RequestParam(defaultValue = "50") int limit) {
-		return ResponseEntity.ok(soptMapLocationBackfillService.backfill(limit));
+		return ResponseEntity.ok(soptMapLocationBackfillService.backfill(afterId, limit));
 	}
 }

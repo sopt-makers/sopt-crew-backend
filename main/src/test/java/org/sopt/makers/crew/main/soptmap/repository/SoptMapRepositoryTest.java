@@ -595,10 +595,22 @@ class SoptMapRepositoryTest {
 			save("좌표 있음", "서울 강남구 강남대로 396", new BigDecimal("37.5"));
 			save("기존 장소", null, null);
 
-			List<SoptMap> result = soptMapRepository.findAllByRoadAddressIsNotNullAndLatitudeIsNullOrderByIdAsc(
-				PageRequest.of(0, 10));
+			List<SoptMap> result = soptMapRepository.findAllByRoadAddressIsNotNullAndLatitudeIsNullAndIdGreaterThanOrderByIdAsc(
+				0L, PageRequest.of(0, 10));
+			List<SoptMap> afterTarget = soptMapRepository.findAllByRoadAddressIsNotNullAndLatitudeIsNullAndIdGreaterThanOrderByIdAsc(
+				target.getId(), PageRequest.of(0, 10));
 
 			assertThat(result).extracting(SoptMap::getId).containsExactly(target.getId());
+			assertThat(afterTarget).isEmpty();
+		}
+
+		@Test
+		@DisplayName("행 잠금 조회로 장소를 가져온다")
+		void findByIdForUpdate() {
+			SoptMap saved = save("잠금 조회", "서울 마포구 동교로 156-12", null);
+
+			assertThat(soptMapRepository.findByIdForUpdate(saved.getId()))
+				.get().extracting(SoptMap::getRoadAddress).isEqualTo("서울 마포구 동교로 156-12");
 		}
 	}
 }

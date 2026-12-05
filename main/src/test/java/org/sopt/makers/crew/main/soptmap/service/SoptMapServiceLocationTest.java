@@ -20,6 +20,8 @@ import org.sopt.makers.crew.main.entity.soptmap.MapTag;
 import org.sopt.makers.crew.main.entity.soptmap.SoptMap;
 import org.sopt.makers.crew.main.entity.soptmap.repository.EventGiftRepository;
 import org.sopt.makers.crew.main.entity.soptmap.repository.SoptMapRepository;
+import org.sopt.makers.crew.main.global.exception.BadRequestException;
+import org.sopt.makers.crew.main.global.exception.ErrorStatus;
 import org.sopt.makers.crew.main.global.exception.ForbiddenException;
 import org.sopt.makers.crew.main.global.util.DataConverter;
 import org.sopt.makers.crew.main.soptmap.service.dto.CreateSoptMapDto;
@@ -130,7 +132,7 @@ class SoptMapServiceLocationTest {
 	@DisplayName("수정 시 location이 null이면 위치는 그대로 둔다")
 	void updateWithoutLocation() {
 		SoptMap soptMap = located();
-		given(soptMapRepository.findById(10L)).willReturn(Optional.of(soptMap));
+		given(soptMapRepository.findByIdForUpdate(10L)).willReturn(Optional.of(soptMap));
 
 		soptMapService.updateSoptMap(1, 10L, updateDto(ADDRESS), null);
 
@@ -140,15 +142,32 @@ class SoptMapServiceLocationTest {
 	}
 
 	@Test
-	@DisplayName("좌표 보완은 좌표를 얻은 경우에만 반영한다")
+	@DisplayName("위치 판정 이후 다른 수정이 주소를 바꿨으면 요청한 주소가 버려지지 않도록 거절한다")
+	void updateConflict() {
+		SoptMap soptMap = located(); // 다른 요청이 이미 ADDRESS로 바꿔 저장한 상태
+		given(soptMapRepository.findByIdForUpdate(10L)).willReturn(Optional.of(soptMap));
+
+		assertThatThrownBy(() -> soptMapService.updateSoptMap(1, 10L, updateDto("이전 주소"), null))
+			.isInstanceOf(BadRequestException.class)
+			.hasMessageContaining(ErrorStatus.SOPT_MAP_CONCURRENT_UPDATE.getErrorCode());
+	}
+
+	@Test
+	@DisplayName("좌표 보완은 좌표를 얻었고, 주소가 조회 시점과 같고, 아직 좌표가 없을 때만 반영한다")
 	void applyBackfilledLocation() {
 		SoptMap soptMap = SoptMap.create(1, createDto());
-		given(soptMapRepository.findById(10L)).willReturn(Optional.of(soptMap));
+		soptMap.updateLocation(ADDRESS, null, null, List.of());
+		given(soptMapRepository.findByIdForUpdate(10L)).willReturn(Optional.of(soptMap));
+		SoptMapLocation found = new SoptMapLocation(ADDRESS, LAT, LNG, List.of(1L));
 
-		assertThat(soptMapService.applyBackfilledLocation(10L, new SoptMapLocation(ADDRESS, null, null, List.of())))
-			.isFalse();
-		assertThat(soptMapService.applyBackfilledLocation(10L, new SoptMapLocation(ADDRESS, LAT, LNG, List.of(1L))))
-			.isTrue();
+		assertThat(soptMapService.applyBackfilledLocation(10L, ADDRESS, new SoptMapLocation(ADDRESS, null, null,
+			List.of()))).isFalse();
+		assertThat(soptMapService.applyBackfilledLocation(10L, "사용자가 바꾸기 전 주소", found)).isFalse();
+		assertThat(soptMap.hasCoordinate()).isFalse();
+
+		assertThat(soptMapService.applyBackfilledLocation(10L, ADDRESS, found)).isTrue();
 		assertThat(soptMap.hasCoordinate()).isTrue();
+
+		assertThat(soptMapService.applyBackfilledLocation(10L, ADDRESS, found)).isFalse(); // 이미 좌표 있음
 	}
 }

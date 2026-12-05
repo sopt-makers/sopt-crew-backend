@@ -22,7 +22,7 @@ public record SoptMapMarkerRow(Long id, String mapTagsJson, BigDecimal latitude,
 		}
 		return Arrays.stream(mapTagsJson.replaceAll("[\\[\\]\"\\s]", "").split(","))
 			.filter(tag -> !tag.isEmpty())
-			.map(MapTag::valueOf)
-			.toList();
+			.flatMap(tag -> Arrays.stream(MapTag.values()).filter(mapTag -> mapTag.name().equals(tag)))
+			.toList(); // 알 수 없는 값(예: null)은 건너뛴다. 한 행 때문에 전체 마커 응답이 실패하지 않도록
 	}
 }

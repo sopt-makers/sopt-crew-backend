@@ -101,11 +101,16 @@ public class SoptMapService {
 	@Transactional
 	public Long updateSoptMap(Integer currentUserId, Long soptMapId, UpdateSoptMapDto dto,
 			SoptMapLocation location) {
-		SoptMap soptMap = findSoptMapById(soptMapId);
+		SoptMap soptMap = findSoptMapByIdForUpdate(soptMapId);
 		validateOwnership(soptMap, currentUserId);
 
 		if (isPlaceNameChanged(soptMap, dto.getPlaceName())) {
 			validatePlaceNameNotDuplicated(dto.getPlaceName());
+		}
+
+		// 위치 판정(needsLocationUpdate)과 저장 사이에 다른 수정이 주소를 바꿨다면, 요청한 주소가 조용히 버려지지 않도록 거절한다.
+		if (location == null && !soptMap.isSameRoadAddress(dto.getRoadAddress())) {
+			throw new BadRequestException(ErrorStatus.SOPT_MAP_CONCURRENT_UPDATE.getErrorCode());
 		}
 
 		soptMap.update(dto);
@@ -117,24 +122,32 @@ public class SoptMapService {
 
 	/**
 	 * 좌표 보완 대상: 도로명주소는 있지만 좌표가 없는 장소 (주소가 없는 기존 장소는 대상 아님)
+	 * afterId 이후부터 조회해, 계속 실패하는 장소가 뒤쪽 장소의 처리를 막지 않도록 한다.
 	 */
 	@Transactional(readOnly = true)
-	public List<SoptMapLocationTarget> findLocationBackfillTargets(int limit) {
-		return soptMapRepository.findAllByRoadAddressIsNotNullAndLatitudeIsNullOrderByIdAsc(PageRequest.of(0, limit))
+	public List<SoptMapLocationTarget> findLocationBackfillTargets(Long afterId, int limit) {
+		long cursor = afterId == null ? 0L : afterId;
+		return soptMapRepository.findAllByRoadAddressIsNotNullAndLatitudeIsNullAndIdGreaterThanOrderByIdAsc(cursor,
+						PageRequest.of(0, limit))
 				.stream()
 				.map(soptMap -> new SoptMapLocationTarget(soptMap.getId(), soptMap.getRoadAddress()))
 				.toList();
 	}
 
 	/**
-	 * 좌표 보완 결과 반영. 좌표를 얻지 못했으면 아무것도 바꾸지 않는다.
+	 * 좌표 보완 결과 반영
+	 * - 좌표를 얻지 못했으면 아무것도 바꾸지 않는다.
+	 * - 조회 이후 사용자가 주소를 바꿨거나 이미 좌표가 채워졌으면 반영하지 않는다. (행 잠금으로 비교와 갱신을 묶음)
 	 */
 	@Transactional
-	public boolean applyBackfilledLocation(Long soptMapId, SoptMapLocation location) {
+	public boolean applyBackfilledLocation(Long soptMapId, String expectedRoadAddress, SoptMapLocation location) {
 		if (!location.hasCoordinate()) {
 			return false;
 		}
-		SoptMap soptMap = findSoptMapById(soptMapId);
+		SoptMap soptMap = soptMapRepository.findByIdForUpdate(soptMapId).orElse(null);
+		if (soptMap == null || !soptMap.isSameRoadAddress(expectedRoadAddress) || soptMap.hasCoordinate()) {
+			return false;
+		}
 		applyLocation(soptMap, location);
 		return true;
 	}
@@ -285,6 +298,11 @@ public class SoptMapService {
 	private SoptMapGetAllDto createEmptyResult(PageOptionsDto pageOptionsDto, int totalCount) {
 		PageMetaDto emptyMeta = new PageMetaDto(pageOptionsDto, totalCount);
 		return SoptMapGetAllDto.of(List.of(), emptyMeta);
+	}
+
+	private SoptMap findSoptMapByIdForUpdate(Long soptMapId) {
+		return soptMapRepository.findByIdForUpdate(soptMapId)
+				.orElseThrow(() -> new NotFoundException(ErrorStatus.NOT_FOUND_SOPT_MAP.getErrorCode()));
 	}
 
 	private SoptMap findSoptMapById(Long soptMapId) {

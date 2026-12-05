@@ -1,6 +1,7 @@
 package org.sopt.makers.crew.main.external.juso;
 
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 import org.sopt.makers.crew.main.external.juso.config.JusoClientProperties;
@@ -9,6 +10,8 @@ import org.sopt.makers.crew.main.external.juso.dto.JusoCoordinate;
 import org.sopt.makers.crew.main.external.juso.dto.JusoResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -19,8 +22,9 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 행정안전부 도로명주소 API 클라이언트
- * - 좌표제공 API는 5초에 10건을 초과해 호출할 수 없다. (일괄 처리 시 호출 간격 조절 필요)
+ * - 좌표제공 API는 5초에 10건을 초과해 호출할 수 없어 JusoCoordinateRateLimiter를 거친다.
  * - 실패 시 예외를 던지지 않고 Optional.empty()를 반환한다.
+ * - 요청 URI에 승인키(confmKey)가 포함되므로, 오류 로그에는 URI나 예외 메시지를 남기지 않는다.
  */
 @Slf4j
 @Component
@@ -39,10 +43,11 @@ public class JusoClient {
 	private final WebClient jusoWebClient;
 	private final JusoClientProperties properties;
 	private final ObjectMapper objectMapper;
+	private final JusoCoordinateRateLimiter coordinateRateLimiter;
 
 	public Optional<JusoAddress> searchAddress(String keyword) {
 		String sanitized = sanitizeKeyword(keyword);
-		String body = jusoWebClient.get()
+		String body = execute("search", () -> jusoWebClient.get()
 			.uri(uriBuilder -> uriBuilder.path(SEARCH_PATH)
 				.queryParam("confmKey", properties.getSearchKey())
 				.queryParam("currentPage", 1)
@@ -52,7 +57,7 @@ public class JusoClient {
 				.build())
 			.retrieve()
 			.bodyToMono(String.class)
-			.block();
+			.block());
 
 		return firstItem(body, new TypeReference<JusoResponse<JusoAddress>>() {
 		}, "search");
@@ -64,7 +69,11 @@ public class JusoClient {
 	}
 
 	public Optional<JusoCoordinate> findCoordinate(JusoAddress address) {
-		String body = jusoWebClient.get()
+		if (!coordinateRateLimiter.acquire()) {
+			log.warn("[juso:coord] skipped: rate limit wait exceeded");
+			return Optional.empty();
+		}
+		String body = execute("coord", () -> jusoWebClient.get()
 			.uri(uriBuilder -> uriBuilder.path(COORD_PATH)
 				.queryParam("confmKey", properties.getCoordKey())
 				.queryParam("admCd", address.admCd())
@@ -76,10 +85,24 @@ public class JusoClient {
 				.build())
 			.retrieve()
 			.bodyToMono(String.class)
-			.block();
+			.block());
 
 		return firstItem(body, new TypeReference<JusoResponse<JusoCoordinate>>() {
 		}, "coord");
+	}
+
+	/**
+	 * HTTP 오류/통신 오류를 승인키가 남지 않는 형태로 기록하고 null을 반환한다.
+	 */
+	private String execute(String api, Supplier<String> request) {
+		try {
+			return request.get();
+		} catch (WebClientResponseException e) {
+			log.warn("[juso:{}] http error: status={}", api, e.getStatusCode().value());
+		} catch (WebClientRequestException e) {
+			log.warn("[juso:{}] request failed: {}", api, e.getMostSpecificCause().getClass().getSimpleName());
+		}
+		return null;
 	}
 
 	private <T> Optional<T> firstItem(String body, TypeReference<JusoResponse<T>> type, String api) {

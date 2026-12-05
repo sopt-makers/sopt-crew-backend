@@ -1,5 +1,6 @@
 package org.sopt.makers.crew.main.soptmap.service;
 
+import java.util.Objects;
 import java.util.regex.Pattern;
 
 import org.sopt.makers.crew.main.entity.soptmap.MapTag;
@@ -12,8 +13,9 @@ import org.springframework.stereotype.Component;
 public class SoptMapRequestValidator {
 
 	private static final int REQUIRED_TAGS_COUNT = 1;
-	// http(s) 스킴 + 호스트(점 포함) + 공백 없는 나머지
-	private static final Pattern URL_PATTERN = Pattern.compile("^https?://[^\\s/?#]+\\.[^\\s/?#]+(?:[/?#]\\S*)?$", Pattern.CASE_INSENSITIVE);
+	// http(s) 스킴 + 호스트(점 포함, 사용자 정보 불가) + 숫자 포트(선택) + 공백 없는 경로/쿼리
+	private static final Pattern URL_PATTERN = Pattern.compile(
+		"^https?://[^\\s/?#:@]+\\.[^\\s/?#:@]+(?::\\d{1,5})?(?:[/?#]\\S*)?$", Pattern.CASE_INSENSITIVE);
 
 	public void validate(Validatable request) {
 		validateTags(request);
@@ -26,7 +28,8 @@ public class SoptMapRequestValidator {
 	}
 
 	private void validateTags(Validatable request) {
-		if (request.getTags() == null || request.getTags().size() != REQUIRED_TAGS_COUNT) {
+		if (request.getTags() == null || request.getTags().size() != REQUIRED_TAGS_COUNT
+			|| request.getTags().stream().anyMatch(Objects::isNull)) {
 			throw new BadRequestException(ErrorStatus.INVALID_SOPT_MAP_TAG_COUNT.getErrorCode());
 		}
 	}

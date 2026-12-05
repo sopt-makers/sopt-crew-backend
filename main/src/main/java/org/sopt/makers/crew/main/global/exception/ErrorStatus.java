@@ -62,6 +62,7 @@ public enum ErrorStatus {
 	MISSING_SOPT_MAP_RESERVATION_LINK("예약 링크를 입력해 주세요."),
 	INVALID_SOPT_MAP_PRICE_PAIR("숙박비와 숙박 일수를 함께 입력해 주세요."),
 	INVALID_SOPT_MAP_LINK("올바른 링크를 입력해 주세요."),
+	SOPT_MAP_CONCURRENT_UPDATE("다른 수정 요청과 충돌했습니다. 다시 시도해 주세요."),
 
 	/**
 	 * 400 BAD_REQUEST - 유효성 검사 관련 에러
