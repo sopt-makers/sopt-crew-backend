@@ -56,6 +56,13 @@ public enum ErrorStatus {
 	INVALID_MEETING_KEYWORD_SIZE("모임 키워드는 최소 1개 이상, 최대 2개까지 선택해야 합니다."),
 	DUPLICATE_SOPT_MAP_PLACE("이미 등록된 장소입니다."),
 	INVALID_SUBWAY_STATION_COUNT("요청한 지하철역 개수와 조회된 지하철역 개수가 일치하지 않습니다."),
+	INVALID_SOPT_MAP_TAG_COUNT("장소 태그는 1개만 선택할 수 있습니다."),
+	MISSING_SOPT_MAP_DESCRIPTION("한줄 소개를 입력해 주세요."),
+	MISSING_SOPT_MAP_ACCOMMODATION_REVIEW("좋았어요와 아쉬웠어요를 입력해 주세요."),
+	MISSING_SOPT_MAP_RESERVATION_LINK("예약 링크를 입력해 주세요."),
+	INVALID_SOPT_MAP_PRICE_PAIR("숙박비와 숙박 일수를 함께 입력해 주세요."),
+	INVALID_SOPT_MAP_LINK("올바른 링크를 입력해 주세요."),
+	SOPT_MAP_CONCURRENT_UPDATE("다른 수정 요청과 충돌했습니다. 다시 시도해 주세요."),
 
 	/**
 	 * 400 BAD_REQUEST - 유효성 검사 관련 에러

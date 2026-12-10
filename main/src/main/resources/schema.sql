@@ -521,6 +521,8 @@ create table if not exists subway_station
     primary key,
     name               varchar(255) not null,
     lines              jsonb        not null,
+    latitude           numeric(10, 7),
+    longitude          numeric(10, 7),
     "createdTimestamp" timestamp default CURRENT_TIMESTAMP,
     "modifiedTimestamp" timestamp default CURRENT_TIMESTAMP
 );
@@ -536,6 +538,17 @@ create table if not exists sopt_map
     naver_link             varchar(500),
     kakao_link             varchar(500),
     creator_id             bigint       not null,
+    good_point             varchar(80),
+    bad_point              varchar(80),
+    capacity               integer,
+    total_price            bigint,
+    nights                 integer,
+    reservation_link       varchar(1000),
+    road_address           varchar(255),
+    detail_address         varchar(100),
+    kakao_place_name       varchar(100),
+    latitude               numeric(10, 7),
+    longitude              numeric(10, 7),
     "createdTimestamp"     timestamp default CURRENT_TIMESTAMP,
     "modifiedTimestamp"    timestamp default CURRENT_TIMESTAMP
 );

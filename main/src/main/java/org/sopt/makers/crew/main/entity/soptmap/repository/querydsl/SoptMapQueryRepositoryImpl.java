@@ -10,6 +10,7 @@ import java.util.Optional;
 import org.sopt.makers.crew.main.entity.soptmap.MapTag;
 import org.sopt.makers.crew.main.soptmap.dto.SortType;
 import org.sopt.makers.crew.main.soptmap.service.dto.QSoptMapWithRecommendInfo;
+import org.sopt.makers.crew.main.soptmap.service.dto.SoptMapMarkerRow;
 import org.sopt.makers.crew.main.soptmap.service.dto.SoptMapWithRecommendInfo;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Repository;
 import com.querydsl.core.BooleanBuilder;
 import com.querydsl.core.types.OrderSpecifier;
 import com.querydsl.core.types.Predicate;
+import com.querydsl.core.types.Projections;
 import com.querydsl.core.types.dsl.BooleanExpression;
 import com.querydsl.core.types.dsl.CaseBuilder;
 import com.querydsl.core.types.dsl.Expressions;
@@ -164,14 +166,16 @@ public class SoptMapQueryRepositoryImpl implements SoptMapQueryRepository {
 	private OrderSpecifier<?>[] buildPopularOrderSpecifiers() {
 		return new OrderSpecifier<?>[] {
 			mapRecommend.id.count().desc(),
-			soptMap.createdTimestamp.desc()
+			soptMap.createdTimestamp.desc(),
+			soptMap.id.desc() // 목록/마커 순서를 일치시키기 위한 최종 기준
 		};
 	}
 
 	private OrderSpecifier<?>[] buildLatestOrderSpecifiers() {
 		return new OrderSpecifier<?>[] {
 			soptMap.createdTimestamp.desc(),
-			mapRecommend.id.count().desc() // 동일 시간이면 추천순
+			mapRecommend.id.count().desc(), // 동일 시간이면 추천순
+			soptMap.id.desc() // 목록/마커 순서를 일치시키기 위한 최종 기준
 		};
 	}
 
@@ -225,5 +229,26 @@ public class SoptMapQueryRepositoryImpl implements SoptMapQueryRepository {
 			.fetchOne();
 
 		return Optional.ofNullable(result);
+	}
+
+	@Override
+	public List<SoptMapMarkerRow> findAllForMarkers(List<MapTag> categories, SortType sortType,
+		List<Long> stationIds) {
+		return queryFactory
+			.select(Projections.constructor(SoptMapMarkerRow.class,
+				soptMap.id,
+				soptMap.placeName,
+				Expressions.stringTemplate(SQL_CAST_TO_TEXT_TEMPLATE, soptMap.mapTags),
+				soptMap.latitude,
+				soptMap.longitude))
+			.from(soptMap)
+			.leftJoin(mapRecommend)
+			.on(buildJoinCondition())
+			.where(
+				categoryFilter(categories),
+				stationIdsFilter(stationIds))
+			.groupBy(soptMap.id)
+			.orderBy(getOrderSpecifier(sortType))
+			.fetch();
 	}
 }

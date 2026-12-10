@@ -43,6 +43,10 @@ external:
     service-name: ${OUR_SERVICE_NAME}
     jwk: ${MAKERS_AUTH_JWK_ENDPOINT}
     users: ${MAKERS_AUTH_USERS_ENDPOINT}
+  juso:
+    url: https://business.juso.go.kr
+    search-key: ${JUSO_SEARCH_KEY:}
+    coord-key: ${JUSO_COORD_KEY:}
 
 
 aws-property:

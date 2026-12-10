@@ -14,7 +14,9 @@ import org.sopt.makers.crew.main.soptmap.dto.CreateSoptMapResponseDto;
 import org.sopt.makers.crew.main.soptmap.dto.SortType;
 import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapDetailResponseDto;
 import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapGetAllDto;
+import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapMarkersResponseDto;
 import org.sopt.makers.crew.main.soptmap.service.EventGiftService;
+import org.sopt.makers.crew.main.soptmap.service.SoptMapCommandFacade;
 import org.sopt.makers.crew.main.soptmap.service.SoptMapRequestValidator;
 import org.sopt.makers.crew.main.soptmap.service.SoptMapService;
 import org.sopt.makers.crew.main.soptmap.service.dto.EventGiftDto;
@@ -40,6 +42,7 @@ public class SoptMapController implements SoptMapApi {
 
 	private final SoptMapRequestValidator soptMapRequestValidator;
 	private final SoptMapService soptMapService;
+	private final SoptMapCommandFacade soptMapCommandFacade;
 	private final EventGiftService eventGiftService;
 
 	@Override
@@ -48,7 +51,7 @@ public class SoptMapController implements SoptMapApi {
 		@RequestBody @Valid CreateSoptMapRequest request) {
 		soptMapRequestValidator.validate(request);
 
-		CreateSoptMapResponseDto dto = soptMapService.createSoptMap(UserUtil.getUserId(principal), request.toDto());
+		CreateSoptMapResponseDto dto = soptMapCommandFacade.createSoptMap(UserUtil.getUserId(principal), request.toDto());
 		URI location = ServletUriComponentsBuilder.fromCurrentRequest()
 			.path("/{id}")
 			.buildAndExpand(dto.soptMapId())
@@ -63,7 +66,7 @@ public class SoptMapController implements SoptMapApi {
 		@RequestBody @Valid SoptMapUpdateRequest request) {
 		soptMapRequestValidator.validate(request);
 
-		Long updatedId = soptMapService.updateSoptMap(
+		Long updatedId = soptMapCommandFacade.updateSoptMap(
 			UserUtil.getUserId(principal),
 			soptMapId,
 			request.toDto());
@@ -102,6 +105,15 @@ public class SoptMapController implements SoptMapApi {
 			stationKeyword,
 			pageOptionsDto);
 		return ResponseEntity.ok(result);
+	}
+
+	@Override
+	@GetMapping("/markers")
+	public ResponseEntity<SoptMapMarkersResponseDto> getSoptMapMarkers(
+		@RequestParam(required = false) List<MapTag> categories,
+		@RequestParam(defaultValue = "LATEST") SortType sortType,
+		@RequestParam(required = false) String stationKeyword) {
+		return ResponseEntity.ok(soptMapService.getSoptMapMarkers(categories, sortType, stationKeyword));
 	}
 
 	@Override

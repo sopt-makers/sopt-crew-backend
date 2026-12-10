@@ -11,13 +11,25 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 @Builder
-public class CreateSoptMapDto {
+public class CreateSoptMapDto implements SoptMapContent {
 
 	private final String placeName;
-	private final List<String> stationNames;
 	private final String description;
 	private final List<MapTag> tags;
 	private final String naverLink;
 	private final String kakaoLink;
+
+	// 숙소 전용
+	private final String goodPoint;
+	private final String badPoint;
+	private final Integer capacity;
+	private final Long totalPrice;
+	private final Integer nights;
+	private final String reservationLink;
+
+	// 위치
+	private final String roadAddress;
+	private final String detailAddress;
+	private final String kakaoPlaceName;
 
 }

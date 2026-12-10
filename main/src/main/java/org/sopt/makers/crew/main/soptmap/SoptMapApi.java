@@ -9,6 +9,7 @@ import org.sopt.makers.crew.main.soptmap.dto.request.SoptMapRequest.CreateSoptMa
 import org.sopt.makers.crew.main.soptmap.dto.request.SoptMapRequest.SoptMapUpdateRequest;
 import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapDetailResponseDto;
 import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapGetAllDto;
+import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapMarkersResponseDto;
 import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapResponse.CreateSoptMapResponse;
 import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapResponse.SearchSubwayStationResponse;
 import org.sopt.makers.crew.main.soptmap.dto.response.SoptMapResponse.SoptMapEventResponse;
@@ -69,6 +70,17 @@ public interface SoptMapApi {
 		@Parameter(description = "지하철역 검색어 (유사도 기반)", example = "강남") String stationKeyword,
 		@Parameter(description = "페이지 번호 (1부터 시작)", example = "1") Integer page,
 		@Parameter(description = "가져올 데이터 개수", example = "10") Integer take);
+
+	@Operation(summary = "솝맵 지도 마커 조회 api",
+		description = "목록 조회와 같은 필터/정렬로 좌표가 있는 장소 전체를 반환합니다. 페이지네이션 없음. "
+			+ "order는 같은 조건의 목록에서의 순번(0부터)이며, 마커 클릭 시 page = order / take + 1 로 이동합니다.")
+	@ApiResponses(value = {
+		@ApiResponse(responseCode = "200", description = "성공")
+	})
+	ResponseEntity<SoptMapMarkersResponseDto> getSoptMapMarkers(
+		@Parameter(description = "필터링할 카테고리 (null: 전체)", example = "FOOD, CAFE") List<MapTag> categories,
+		@Parameter(description = "정렬 타입", example = "LATEST") SortType sortType,
+		@Parameter(description = "지하철역 검색어", example = "강남") String stationKeyword);
 
 	@Operation(summary = "솝맵 상세 조회 api")
 	@ApiResponses(value = {
